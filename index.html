@@ -12,11 +12,11 @@
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Ctext y='.9em' font-size='90'%3E%E2%98%95%3C/text%3E%3C/svg%3E">
 <style>
 /* ============================================================
-   マイカフェ経営記（シンプル版） - スタイル
+   マイカフェ経営記（インタラクティブ版） - スタイル
+   メイン画面は「タップできるカフェのジオラマ」
    ============================================================ */
 :root {
   --bg: #fbf4e7;
-  --bg-2: #f4e8d4;
   --card: #fffdf8;
   --ink: #3f2d21;
   --ink-soft: #8a7560;
@@ -24,7 +24,6 @@
   --brown: #3f2c20;
   --caramel: #c97f3d;
   --caramel-d: #a9601f;
-  --gold: #f0c35a;
   --green: #2f8057;
   --green-bg: #e2f2e6;
   --red: #c24a3c;
@@ -33,9 +32,7 @@
   --amber-bg: #fcf0d6;
   --blue: #35689f;
   --blue-bg: #e7f0fa;
-  --radius: 20px;
   --shadow: 0 4px 14px rgba(84, 54, 22, .08);
-  --nav: 0px;
 }
 
 * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
@@ -99,11 +96,10 @@ button { font-family: inherit; }
 .title-sub { margin: 12px 0 0; font-size: 14.5px; font-weight: 700; color: #6d5440; letter-spacing: .03em; }
 .title-buttons { width: 100%; max-width: 320px; margin-top: 28px; display: flex; flex-direction: column; gap: 11px; }
 .title-buttons .btn { width: 100%; }
-.title-save-note { font-size: 12px; color: var(--ink-soft); margin-top: -3px; font-weight: 600; }
 .title-foot { margin-top: 20px; font-size: 11px; color: #8d7660; }
 .title-deco { flex: none; display: flex; justify-content: center; align-items: flex-end; gap: 6px; padding: 4px 0 18px; }
 .title-deco .illus { width: 74px; }
-.title-deco .illus:nth-child(2) { width: 88px; }
+.title-deco > div:nth-child(2) .illus { width: 88px; }
 
 /* ============================================================
    ボタン
@@ -126,6 +122,8 @@ button { font-family: inherit; }
 .btn.sec { background: #fff8ec; color: #6b4a2c; box-shadow: 0 2px 0 #d9c5a6; border: 1px solid #ead7b9; text-shadow: none; }
 .btn.ghost { background: transparent; color: var(--caramel-d); box-shadow: none; border: 1.5px dashed #d9b88f; text-shadow: none; }
 .btn.sm { min-height: 38px; padding: 5px 11px; font-size: 12.5px; border-radius: 12px; box-shadow: 0 2px 0 #8b4c15; white-space: nowrap; }
+.btn.poor { background: #e2d8c9; color: #978875; box-shadow: 2px 0 0 #c9bda9; text-shadow: none; }
+.btn.pop { animation: popBuy .5s cubic-bezier(.2, 1.6, .4, 1); }
 .btn.big {
   flex-direction: column; gap: 0; width: 100%; min-height: 64px; font-size: 20px; border-radius: 20px; letter-spacing: .06em;
   background: linear-gradient(180deg, #db9040 0%, #b9651c 100%);
@@ -135,7 +133,7 @@ button { font-family: inherit; }
 .btn .big-sub { font-size: 10.5px; font-weight: 700; opacity: .88; letter-spacing: .02em; }
 
 /* ============================================================
-   HUD（3つの数字だけ）
+   HUD（数字は3つだけ）
    ============================================================ */
 #game { position: absolute; inset: 0; display: flex; flex-direction: column; }
 #hud {
@@ -159,108 +157,230 @@ button { font-family: inherit; }
 .hud-pill.money { background: #fdf3d9; border-color: #f1dca6; color: #7a4c0d; }
 .hud-pill.star { background: #fff4e2; border-color: #f3ddc4; color: #8a4f17; }
 .hud-pill.star b { font-size: 15px; }
+.hud-pill.money.bump { animation: hudBump .5s ease; }
+@keyframes hudBump { 0% { transform: scale(1); } 35% { transform: scale(1.14); background: #ffe9a6; } 100% { transform: scale(1); } }
 .hud-bar { height: 5px; border-radius: 3px; background: #efe2cc; margin-top: 8px; overflow: hidden; }
 .hud-bar > i { display: block; height: 100%; border-radius: 3px; background: linear-gradient(90deg, #f0b565, #d98c3c); transition: width .4s ease; }
 
-#view { flex: 1; min-height: 0; overflow-y: auto; overflow-x: hidden; -webkit-overflow-scrolling: touch; padding: 12px 14px 30px; }
-
 /* ============================================================
-   カード・共通
+   ステージ（360×600 のジオラマをJSが画面に合わせて拡縮）
    ============================================================ */
-.card {
-  background: var(--card); border-radius: var(--radius); padding: 12px;
-  border: 1px solid rgba(238, 224, 203, .85); box-shadow: var(--shadow); margin-bottom: 14px;
+#stage-wrap {
+  flex: 1; min-height: 0; display: flex; align-items: center; justify-content: center; overflow: hidden;
+  background: linear-gradient(180deg, #fbf4e7 0%, #f1e4cf 100%);
 }
-.sec-h {
-  display: flex; align-items: baseline; justify-content: space-between; gap: 8px;
-  margin: 20px 4px 9px; font-size: 16px; font-weight: 900; color: var(--brown); line-height: 1.3;
+#stage {
+  --u: 1px;
+  position: relative; flex: none; overflow: hidden;
+  border-radius: calc(var(--u) * 20);
+  box-shadow: 0 8px 26px rgba(80, 50, 20, .2);
+  background: linear-gradient(180deg, #fdf3dd 0%, #fbe8c8 45%, #f7e0bc 100%);
+  user-select: none; -webkit-user-select: none;
 }
-.sec-h small { font-size: 11px; font-weight: 700; color: var(--ink-soft); white-space: nowrap; }
-.note { border-radius: 13px; padding: 9px 12px; font-size: 12.5px; line-height: 1.6; font-weight: 700; background: #f6efe2; color: #6a553f; }
-.note.warn { background: var(--amber-bg); color: #80530f; }
-.note.good { background: var(--green-bg); color: #23613f; }
-.note.bad { background: var(--red-bg); color: #97352a; }
+#stage.phase-noon { background: linear-gradient(180deg, #e6f2fb 0%, #f5f0e1 55%, #faead0 100%); }
+#stage.phase-sunset { background: linear-gradient(180deg, #f8cfa6 0%, #f9ddbc 50%, #fbead1 100%); }
+#stage.wx-cloudy { background: linear-gradient(180deg, #e7ebee 0%, #f4efe4 50%, #faead0 100%); }
+#stage.wx-rain { background: linear-gradient(180deg, #c6d4e1 0%, #e2e8ea 55%, #efede4 100%); }
 
-/* ============================================================
-   ホーム（ヒーロー）
-   ============================================================ */
-.hero { padding: 10px 10px 12px; }
-.hero-art { border-radius: 16px; overflow: hidden; }
-.owner-row { display: flex; align-items: flex-start; gap: 8px; padding: 10px 2px 4px; }
-.owner-avatar {
-  flex: none; width: 64px; height: 64px; border-radius: 50%; overflow: hidden;
-  border: 2.5px solid #fff; box-shadow: 0 3px 8px rgba(90, 55, 20, .16); background: #FDF1DC;
-}
-.owner-avatar .illus { width: 100%; height: 100%; }
-.bubble {
-  position: relative; flex: 1; min-width: 0;
-  background: #fbf3e4; border: 1px solid #f0e2ca; border-radius: 16px; padding: 8px 11px 9px;
-  margin-top: 3px;
-}
-.bubble::before {
-  content: ""; position: absolute; left: -7px; top: 18px; width: 12px; height: 12px;
-  background: #fbf3e4; border-left: 1px solid #f0e2ca; border-bottom: 1px solid #f0e2ca;
-  transform: rotate(45deg);
-}
-.bubble-wx { display: flex; align-items: center; gap: 5px; font-size: 11.5px; font-weight: 700; color: #7c6650; line-height: 1.4; }
-.bubble-wx .illus { width: 20px; height: 20px; flex: none; }
-.bubble-main { font-size: 14px; font-weight: 700; color: var(--brown); line-height: 1.55; margin-top: 2px; }
-.bubble-main b { font-size: 17px; font-weight: 900; color: var(--caramel-d); }
-.bubble-main span { font-size: 12px; color: #6f5a45; font-weight: 700; }
-.bubble-main span b { font-size: 14px; color: var(--brown); }
-.bubble-warn { margin-top: 4px; font-size: 11.5px; font-weight: 800; color: #a24a2f; background: #fdeadd; border-radius: 9px; padding: 3px 7px; display: inline-block; line-height: 1.45; }
-.hero-open { margin-top: 8px; }
-.hero-goal { text-align: center; font-size: 11.5px; font-weight: 700; color: var(--ink-soft); margin-top: 9px; line-height: 1.5; }
+.scene-base { position: absolute; inset: 0; z-index: 1; }
+.scene-base .illus { width: 100%; height: 100%; }
+#stage.is-open .scene-base { animation: shopBounce .7s ease; }
+@keyframes shopBounce { 0% { transform: scale(1); } 30% { transform: scale(1.012) translateY(calc(var(--u) * -3)); } 60% { transform: scale(.998); } 100% { transform: scale(1); } }
+.scene-base .cat-tail { transform-box: fill-box; transform-origin: 0% 100%; animation: wag 2.4s ease-in-out infinite; }
+@keyframes wag { 0%, 100% { transform: rotate(0deg); } 50% { transform: rotate(14deg); } }
 
-/* ============================================================
-   メニュー（横スクロール）
-   ============================================================ */
-.menu-scroll {
-  display: flex; gap: 10px; overflow-x: auto; padding: 2px 2px 8px; margin: 0 -2px;
-  scroll-snap-type: x proximity; -webkit-overflow-scrolling: touch; scrollbar-width: none;
+/* 空・天気 */
+.sky-layer { position: absolute; inset: 0; z-index: 0; pointer-events: none; overflow: hidden; }
+.sun-wrap { position: absolute; right: 4.5%; top: 2%; width: 16.5%; animation: sunPulse 4.5s ease-in-out infinite; }
+.sun-wrap.dim { opacity: .5; }
+.sun-wrap .sun-rays { transform-box: fill-box; transform-origin: center; animation: spin 50s linear infinite; }
+@keyframes spin { to { transform: rotate(360deg); } }
+@keyframes sunPulse { 0%, 100% { transform: scale(1); } 50% { transform: scale(1.05); } }
+.cloud { position: absolute; animation: drift linear infinite; will-change: transform; }
+.cloud .illus { width: 100%; height: auto; }
+@keyframes drift { from { transform: translateX(calc(var(--u) * -110)); } to { transform: translateX(calc(var(--u) * 380)); } }
+.rain { position: absolute; inset: 0; pointer-events: none; overflow: hidden; }
+.rain i {
+  position: absolute; top: -12%; width: calc(var(--u) * 1.8); height: calc(var(--u) * 11);
+  background: linear-gradient(180deg, rgba(150, 185, 225, 0), rgba(105, 150, 210, .6));
+  border-radius: 99px; animation: fall linear infinite;
 }
-.menu-scroll::-webkit-scrollbar { display: none; }
-.menu-card {
-  flex: none; width: 142px; scroll-snap-align: start;
-  background: var(--card); border: 1px solid rgba(238, 224, 203, .9); border-radius: 18px;
-  box-shadow: 0 3px 10px rgba(84, 54, 22, .07); padding: 8px 8px 9px;
-  display: flex; flex-direction: column; align-items: center; text-align: center;
-  min-height: 232px;
+@keyframes fall { from { transform: translateY(0); } to { transform: translateY(calc(var(--u) * 690)); } }
+
+/* 開店ホットスポット（ドア＋OPEN看板） */
+.open-hotspot {
+  position: absolute; left: 61.5%; top: 35.6%; width: 21%; height: 24%; z-index: 6;
+  background: none; border: none; padding: 0; cursor: pointer; touch-action: manipulation;
 }
-.menu-card.owned { background: #fffdf8; }
-.menu-card.locked { background: #f8f2e8; box-shadow: none; border-style: dashed; }
-.menu-card.locked .menu-illus { filter: grayscale(.55) opacity(.78); }
-.menu-illus { width: 100px; height: 100px; margin: 0 auto; }
-.menu-illus .illus { width: 100%; height: 100%; }
-.menu-name { font-size: 13px; font-weight: 800; color: var(--brown); line-height: 1.35; margin-top: 2px; min-height: 35px; display: flex; align-items: center; justify-content: center; }
-.menu-effect { font-size: 10.5px; font-weight: 700; color: #8a725a; line-height: 1.45; min-height: 30px; margin-top: 1px; }
-.menu-foot { margin-top: auto; padding-top: 5px; width: 100%; display: flex; justify-content: center; }
-.menu-foot .btn { width: 100%; }
-.owned-badge {
-  display: inline-flex; align-items: center; justify-content: center; gap: 3px; width: 100%; min-height: 38px;
-  border-radius: 12px; background: var(--green-bg); color: var(--green); font-size: 12.5px; font-weight: 800;
+.open-sign {
+  position: absolute; left: 50%; top: 5%; transform: translateX(-50%);
+  width: 86%; text-align: center; font-weight: 900; font-size: calc(var(--u) * 12); letter-spacing: .1em; line-height: 1.25;
+  color: #a9601f; background: #fffdf8; border: calc(var(--u) * 2.6) solid #c97f3d; border-radius: 999px;
+  padding: calc(var(--u) * 4) 0; box-shadow: 0 calc(var(--u) * 2.6) 0 rgba(150, 100, 50, .3);
+  animation: swing 3.2s ease-in-out infinite; transform-origin: 50% 0;
+}
+@keyframes swing { 0%, 100% { transform: translateX(-50%) rotate(-3.5deg); } 50% { transform: translateX(-50%) rotate(3.5deg); } }
+.open-hotspot:active .open-sign { animation: none; transform: translateX(-50%) scale(.92); }
+.open-hint {
+  position: absolute; left: 50%; bottom: -12%; transform: translateX(-50%); white-space: nowrap;
+  background: #3f2c20; color: #ffe9c4; font-weight: 800; font-size: calc(var(--u) * 10.5); line-height: 1.4;
+  padding: calc(var(--u) * 4) calc(var(--u) * 10); border-radius: 999px;
+  box-shadow: 0 3px 8px rgba(40, 25, 10, .32); animation: bounceY .75s ease-in-out infinite alternate;
+  z-index: 9;
+}
+@keyframes bounceY { from { transform: translateX(-50%) translateY(0); } to { transform: translateX(-50%) translateY(calc(var(--u) * -5)); } }
+#stage.is-open .open-hint { display: none; }
+#stage.is-open .open-sign { background: #fff1cf; }
+
+/* バリスタ */
+.barista {
+  position: absolute; left: 49%; top: 48.2%; width: 18.5%; z-index: 7;
+  background: none; border: none; padding: 0; cursor: pointer; touch-action: manipulation;
+}
+.barista .barista-art .illus { filter: drop-shadow(0 calc(var(--u) * 3) calc(var(--u) * 3) rgba(80, 50, 20, .2)); animation: idleBob 2.8s ease-in-out infinite; }
+@keyframes idleBob { 0%, 100% { transform: translateY(0); } 50% { transform: translateY(calc(var(--u) * -2.5)); } }
+.barista:active .barista-art .illus { animation: none; transform: scale(.94); }
+.talk-dot {
+  position: absolute; right: -8%; top: -4%; width: calc(var(--u) * 27); height: calc(var(--u) * 27); border-radius: 50%;
+  background: #fffdf8; border: calc(var(--u) * 2) solid #e7c08f; display: flex; align-items: center; justify-content: center;
+  font-size: calc(var(--u) * 14); line-height: 1; box-shadow: 0 2px 6px rgba(90, 60, 30, .22);
+  animation: dotBounce .8s ease-in-out infinite alternate;
+}
+@keyframes dotBounce { from { transform: translateY(0); } to { transform: translateY(calc(var(--u) * -4)); } }
+
+/* ふきだし */
+.speech {
+  position: absolute; left: 3%; top: 27.2%; width: 59.5%; z-index: 20; pointer-events: none;
+  background: #fffdf8; border: calc(var(--u) * 2) solid #ead7b9; border-radius: calc(var(--u) * 16);
+  padding: calc(var(--u) * 8) calc(var(--u) * 11) calc(var(--u) * 9);
+  box-shadow: 0 6px 18px rgba(70, 45, 20, .2); animation: popIn .22s ease-out;
+}
+.speech::after {
+  content: ""; position: absolute; right: 8%; bottom: calc(var(--u) * -8); width: calc(var(--u) * 13); height: calc(var(--u) * 13);
+  background: #fffdf8; border-right: calc(var(--u) * 2) solid #ead7b9; border-bottom: calc(var(--u) * 2) solid #ead7b9;
+  transform: rotate(45deg); border-radius: 0 0 calc(var(--u) * 4) 0;
+}
+.speech-wx { display: flex; align-items: center; gap: calc(var(--u) * 4); font-size: calc(var(--u) * 11); font-weight: 700; color: #7c6650; line-height: 1.4; }
+.speech-wx .illus { width: calc(var(--u) * 19); height: calc(var(--u) * 19); flex: none; }
+.speech-main { font-size: calc(var(--u) * 13.5); font-weight: 700; color: var(--brown); line-height: 1.5; margin-top: calc(var(--u) * 2); }
+.speech-main b { font-size: calc(var(--u) * 16.5); font-weight: 900; color: var(--caramel-d); }
+.speech-warn {
+  margin-top: calc(var(--u) * 4); display: inline-block; font-size: calc(var(--u) * 10.5); font-weight: 800; color: #a24a2f;
+  background: #fdeadd; border-radius: calc(var(--u) * 9); padding: calc(var(--u) * 2) calc(var(--u) * 7); line-height: 1.45;
+}
+@keyframes popIn { from { transform: scale(.86); opacity: 0; } to { transform: scale(1); opacity: 1; } }
+
+/* 窓の中のエスプレッソマシン（厨房） */
+.machine-hot {
+  position: absolute; left: 17.3%; top: 39.2%; width: 18.6%; z-index: 6;
+  background: none; border: none; padding: 0; cursor: pointer; touch-action: manipulation;
+}
+.machine-art { width: 100%; transition: transform .12s ease; }
+.machine-hot:active .machine-art { transform: scale(.93); }
+.machine-art .steam { animation: steamUp 2s ease-in-out infinite; transform-box: fill-box; transform-origin: center bottom; }
+@keyframes steamUp { 0% { opacity: .25; transform: translateY(0) scaleY(.85); } 50% { opacity: .9; transform: translateY(calc(var(--u) * -2.5)) scaleY(1.05); } 100% { opacity: .15; transform: translateY(calc(var(--u) * -5)) scaleY(1.1); } }
+.machine-hot .tag-pill { position: absolute; left: 50%; top: calc(100% + var(--u) * 29); transform: translateX(-50%); }
+
+/* タグ（値札） */
+.tag-pill {
+  display: inline-flex; flex-direction: column; align-items: center; justify-content: center; gap: 1px;
+  background: #fffdf8; border: calc(var(--u) * 1.8) solid #e3cdae; border-radius: calc(var(--u) * 12);
+  padding: calc(var(--u) * 3) calc(var(--u) * 8) calc(var(--u) * 4);
+  box-shadow: 0 calc(var(--u) * 2.4) 0 rgba(150, 110, 70, .28), 0 calc(var(--u) * 4) calc(var(--u) * 8) rgba(80, 50, 20, .12);
+  white-space: nowrap; line-height: 1.25; text-align: center; color: #6a4a2e;
+  font-weight: 800; font-size: calc(var(--u) * 9.5);
+}
+.tag-pill .tp-name { display: flex; align-items: center; gap: calc(var(--u) * 3); }
+.tag-pill .tp-price { font-size: calc(var(--u) * 13); font-weight: 900; color: #7a4c0d; letter-spacing: .01em; }
+.tag-pill .dots { font-size: calc(var(--u) * 9); letter-spacing: 0; color: var(--caramel); }
+.tag-pill .dots .off { color: #e2d3bc; }
+.tag-pill.max { background: #e2f2e6; border-color: #b9dcc4; color: var(--green); }
+.tag-pill.max .tp-price { color: var(--green); font-size: calc(var(--u) * 12); }
+.tag-pill.poor { background: #f1ece3; border-color: #e0d6c6; color: #9b8c78; box-shadow: 0 calc(var(--u) * 2.4) 0 rgba(170, 160, 140, .3); }
+.tag-pill.poor .tp-price { color: #978875; }
+.tag-pill.canbuy { border-color: #f0c35a; box-shadow: 0 0 0 calc(var(--u) * 2.5) rgba(240, 195, 90, .32), 0 calc(var(--u) * 2.4) 0 rgba(150, 110, 70, .28); }
+
+/* 草むらの3つのお店アイテム */
+.st {
+  position: absolute; top: 72.6%; width: 30%; z-index: 6; background: none; border: none; padding: 0;
+  cursor: pointer; touch-action: manipulation; display: flex; flex-direction: column; align-items: center;
+}
+.st-seats { left: 1.6%; }
+.st-menu { left: 35%; }
+.st-decor { left: 68.4%; }
+.st-art { width: 100%; transition: transform .12s ease; }
+.st-art .illus { width: 100%; height: auto; filter: drop-shadow(0 calc(var(--u) * 2.5) calc(var(--u) * 2.5) rgba(70, 60, 30, .14)); animation: idleBob 3.4s ease-in-out infinite; }
+.st:nth-child(2) .st-art .illus { animation-delay: -1.1s; }
+.st:nth-child(3) .st-art .illus { animation-delay: -2.2s; }
+.st:active .st-art { transform: scale(.93); }
+.st:active .st-art .illus { animation: none; }
+.st .tag-pill { margin-top: calc(var(--u) * -2); min-width: 96%; position: relative; z-index: 2; }
+.st.shake .st-art { animation: shakeX .32s ease; }
+.st.st-pop .st-art { animation: popBuy .5s cubic-bezier(.2, 1.6, .4, 1); }
+@keyframes popBuy { 0% { transform: scale(.9); } 45% { transform: scale(1.16) rotate(-3deg); } 100% { transform: scale(1) rotate(0); } }
+@keyframes shakeX { 0%, 100% { transform: translateX(0); } 25% { transform: translateX(calc(var(--u) * -4)); } 75% { transform: translateX(calc(var(--u) * 4)); } }
+.notif {
+  position: absolute; right: 7%; top: -3%; z-index: 4; min-width: calc(var(--u) * 21); height: calc(var(--u) * 21);
+  padding: 0 calc(var(--u) * 5); border-radius: 999px; background: #e2574a; color: #fff;
+  font-weight: 900; font-size: calc(var(--u) * 11.5); display: flex; align-items: center; justify-content: center;
+  box-shadow: 0 2px 6px rgba(150, 40, 30, .38); animation: dotBounce .8s ease-in-out infinite alternate; line-height: 1;
 }
 
-/* ============================================================
-   お店グレードアップ
-   ============================================================ */
-.shop-list { display: flex; flex-direction: column; gap: 9px; }
-.shop-card {
-  display: flex; align-items: center; gap: 10px;
-  background: var(--card); border: 1px solid rgba(238, 224, 203, .9); border-radius: 18px;
-  box-shadow: 0 3px 10px rgba(84, 54, 22, .07); padding: 9px 10px;
+/* おきゃくさん（歩いてくる） */
+.customer {
+  position: absolute; left: 69.5%; top: 57.4%; width: 8.4%; z-index: 8; pointer-events: none;
+  transform: translateX(calc(var(--u) * 190)); opacity: 0;
 }
-.shop-card.maxed { background: #fbf5ea; box-shadow: none; }
-.shop-illus { flex: none; width: 66px; height: 66px; border-radius: 15px; overflow: hidden; }
-.shop-illus .illus { width: 100%; height: 100%; }
-.shop-card.maxed .shop-illus { filter: grayscale(.25) opacity(.85); }
-.shop-info { flex: 1; min-width: 0; }
-.shop-name { font-size: 14px; font-weight: 800; color: var(--brown); line-height: 1.35; display: flex; align-items: center; flex-wrap: wrap; gap: 5px; }
-.dots { font-size: 12px; letter-spacing: 1px; color: var(--caramel); font-weight: 900; }
-.dots .off { color: #e2d3bc; }
-.shop-desc { font-size: 11.5px; font-weight: 600; color: #7c6853; line-height: 1.5; margin-top: 2px; }
-.shop-btn { flex: none; min-width: 86px; }
-.shop-max { flex: none; min-width: 60px; text-align: center; font-size: 12px; font-weight: 900; color: var(--green); background: var(--green-bg); border-radius: 11px; padding: 7px 8px; }
+.customer.go { transform: translateX(0); opacity: 1; transition: transform .82s cubic-bezier(.35, .1, .5, 1), opacity .15s linear; }
+.customer.out { opacity: 0; transform: translateX(calc(var(--u) * -10)) scale(.8); transition: transform .26s ease-in, opacity .26s ease-in; }
+.customer .c-inner { position: relative; animation: walkbob .3s ease-in-out infinite alternate; transform-origin: 50% 100%; }
+@keyframes walkbob { from { transform: translateY(0) rotate(-2deg); } to { transform: translateY(calc(var(--u) * -2.4)) rotate(2deg); } }
+.customer .illus { filter: drop-shadow(0 calc(var(--u) * 2) calc(var(--u) * 2) rgba(80, 50, 20, .2)); }
+.c-order {
+  position: absolute; left: 50%; top: -13%; transform: translate(-50%, 0); width: calc(var(--u) * 24); height: calc(var(--u) * 24);
+  background: #fffdf8; border: calc(var(--u) * 1.8) solid #e3cdae; border-radius: 50%;
+  display: flex; align-items: center; justify-content: center; font-size: calc(var(--u) * 12); line-height: 1;
+  box-shadow: 0 2px 5px rgba(90, 60, 30, .2); animation: dotBounce .55s ease-in-out infinite alternate;
+}
+
+/* エフェクト */
+.fx { position: absolute; inset: 0; z-index: 45; pointer-events: none; overflow: hidden; }
+.fx-float {
+  position: absolute; transform: translate(-50%, -50%); white-space: nowrap;
+  font-weight: 900; font-size: calc(var(--u) * 30); line-height: 1; color: #b9651c;
+  text-shadow: 0 calc(var(--u) * 3) 0 #fff, 0 0 calc(var(--u) * 10) rgba(255, 250, 230, .9);
+  animation: floatUp 1.35s cubic-bezier(.2, .8, .3, 1) forwards;
+}
+.fx-float.small { font-size: calc(var(--u) * 19); }
+.fx-float.neg { color: #c24a3c; }
+.fx-float.plus { color: #2f8057; }
+@keyframes floatUp {
+  0% { opacity: 0; transform: translate(-50%, -30%) scale(.5); }
+  18% { opacity: 1; transform: translate(-50%, -55%) scale(1.12); }
+  35% { transform: translate(-50%, -60%) scale(1); }
+  100% { opacity: 0; transform: translate(-50%, -165%) scale(1); }
+}
+.fx-coin {
+  position: absolute; width: calc(var(--u) * 19); height: calc(var(--u) * 19); border-radius: 50%;
+  background: radial-gradient(circle at 35% 30%, #ffe8a3, #f5c64f 70%, #e0a93a);
+  border: calc(var(--u) * 2.2) solid #e0ac3e; box-shadow: 0 2px 5px rgba(120, 80, 20, .3);
+  display: flex; align-items: center; justify-content: center; font-weight: 900; font-size: calc(var(--u) * 10); color: #9a6a12;
+  animation: coinFly .82s cubic-bezier(.35, .1, .45, 1) forwards;
+}
+@keyframes coinFly {
+  0% { opacity: 0; transform: translate(-50%, -50%) scale(.4); }
+  15% { opacity: 1; transform: translate(-50%, -50%) scale(1.1); }
+  100% { opacity: .1; transform: translate(calc(-50% + var(--tx)), calc(-50% + var(--ty))) scale(.65); }
+}
+.fx-spark {
+  position: absolute; transform: translate(-50%, -50%); font-weight: 900; line-height: 1;
+  animation: sparkOut .8s ease-out forwards;
+}
+@keyframes sparkOut {
+  0% { opacity: 0; transform: translate(-50%, -50%) scale(.3) rotate(0deg); }
+  25% { opacity: 1; transform: translate(calc(-50% + var(--dx) * .35), calc(-50% + var(--dy) * .35)) scale(1.1) rotate(30deg); }
+  100% { opacity: 0; transform: translate(calc(-50% + var(--dx)), calc(-50% + var(--dy))) scale(.5) rotate(90deg); }
+}
 
 /* ============================================================
    ボトムシート
@@ -306,9 +426,13 @@ button { font-family: inherit; }
 .res .note { margin-top: 10px; text-align: left; }
 .sheet-action { margin-top: 16px; }
 .sheet-action .btn { width: 100%; }
+.note { border-radius: 13px; padding: 9px 12px; font-size: 12.5px; line-height: 1.6; font-weight: 700; background: #f6efe2; color: #6a553f; }
+.note.warn { background: var(--amber-bg); color: #80530f; }
+.note.good { background: var(--green-bg); color: #23613f; }
+.note.bad { background: var(--red-bg); color: #97352a; }
 
 /* --- 30日目の成績発表 --- */
-.goal { text-align: center; }
+.goal { text-align: center; position: relative; }
 .goal-kicker { font-size: 12px; font-weight: 800; letter-spacing: .14em; color: var(--caramel-d); }
 .goal-top { display: flex; align-items: center; justify-content: center; gap: 8px; margin: 6px 0 2px; }
 .goal-illus { width: 138px; flex: none; }
@@ -338,6 +462,32 @@ button { font-family: inherit; }
 .goal-next { font-size: 10.5px; font-weight: 600; color: var(--ink-soft); margin: 9px 0 0; line-height: 1.5; }
 .goal .btn.big { margin-top: 14px; }
 .goal .btn.ghost { margin-top: 8px; width: 100%; }
+
+/* --- メニュー開発シート --- */
+.menu-sheet { text-align: center; }
+.ms-title { font-size: 18px; font-weight: 900; color: var(--brown); line-height: 1.35; }
+.ms-sub { font-size: 12px; font-weight: 700; color: var(--ink-soft); margin: 3px 0 12px; line-height: 1.55; }
+.ms-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 9px; text-align: center; }
+.ms-card {
+  background: #fffdf8; border: 1px solid #eee0cb; border-radius: 18px; padding: 8px 8px 10px;
+  box-shadow: 0 3px 10px rgba(84, 54, 22, .07); display: flex; flex-direction: column; align-items: center;
+}
+.ms-card.poor { background: #f8f2e8; box-shadow: none; }
+.ms-card.poor .ms-illus { filter: grayscale(.35) opacity(.85); }
+.ms-illus { width: 86px; height: 86px; }
+.ms-illus .illus { width: 100%; height: 100%; }
+.ms-name { font-size: 13px; font-weight: 800; color: var(--brown); line-height: 1.35; }
+.ms-fx { font-size: 10.5px; font-weight: 700; color: #8a725a; line-height: 1.45; margin: 2px 0 6px; }
+.ms-btn { width: 100%; margin-top: auto; }
+.ms-all { background: var(--green-bg); color: var(--green); border-radius: 16px; padding: 18px 12px; font-size: 14px; font-weight: 800; }
+.ms-owned { margin-top: 12px; display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 6px; }
+.ms-owned-title { font-size: 10.5px; font-weight: 800; color: var(--ink-soft); letter-spacing: .06em; width: 100%; }
+.ms-own-chip {
+  display: inline-flex; align-items: center; gap: 2px; background: #f7efe1; border: 1px solid #efe1cb; border-radius: 999px;
+  padding: 2px 10px 2px 3px; font-size: 11px; font-weight: 800; color: #6a553f; line-height: 1.5;
+}
+.ms-own-chip .illus { width: 24px; height: 24px; flex: none; }
+.ms-close { margin-top: 14px; width: 100%; }
 
 /* --- あそびかた --- */
 .howto-title { font-size: 18px; font-weight: 900; color: var(--brown); text-align: center; margin: 2px 0 12px; }
@@ -382,15 +532,16 @@ button { font-family: inherit; }
   .title-buttons { margin-top: 18px; }
   .title-foot { margin-top: 10px; }
   .title-deco .illus { width: 58px; }
-  .title-deco .illus:nth-child(2) { width: 70px; }
+  .title-deco > div:nth-child(2) .illus { width: 70px; }
 }
 @media (max-width: 340px) {
   .hud-pill { font-size: 13.5px; padding: 6px 2px; gap: 2px; }
   .hud-pill .pill-ico { font-size: 13px; }
   .hud-pill.star b { font-size: 13.5px; }
-  .menu-card { width: 132px; }
-  .shop-illus { width: 58px; height: 58px; }
-  .shop-btn { min-width: 78px; font-size: 12px; padding: 5px 8px; }
+  .ms-illus { width: 74px; height: 74px; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .cloud, .sun-wrap .sun-rays, .sun-wrap, .open-sign, .open-hint, .barista .barista-art .illus, .talk-dot, .notif, .st-art .illus, .title-badge, .scene-base .cat-tail, .customer .c-inner, .c-order { animation: none !important; }
 }
 
 </style>
@@ -412,16 +563,21 @@ button { font-family: inherit; }
     <div class="title-deco" id="title-deco"></div>
   </section>
 
-  <!-- ゲーム画面（1画面だけ） -->
+  <!-- ゲーム画面（タップできるカフェのジオラマ） -->
   <section id="game" class="hidden">
     <header id="hud"></header>
-    <main id="view" aria-live="polite"></main>
+    <main id="stage-wrap">
+      <div id="stage" aria-live="polite"></div>
+    </main>
   </section>
 
   <!-- ボトムシート -->
   <div id="overlay" class="hidden" role="dialog" aria-modal="true">
     <div id="sheet"></div>
   </div>
+
+  <!-- エフェクト層（コイン・キラキラ） -->
+  <div id="fx" aria-hidden="true"></div>
 
   <!-- トースト -->
   <div id="toast" role="status"></div>
@@ -1016,11 +1172,245 @@ button { font-family: inherit; }
     return svg('0 0 100 100', cls, s);
   }
 
+  // ============================================================
+  // インタラクティブシーン用のイラスト
+  // ============================================================
+  // 店先の背景（360×600・空はCSSで描く）
+  function sceneBase(cls) {
+    var s = '';
+    // 遠くの丘と木
+    s += '<ellipse cx="40" cy="232" rx="130" ry="64" fill="#E6EDD2"/><ellipse cx="330" cy="228" rx="130" ry="64" fill="#E6EDD2"/>';
+    s += '<circle cx="24" cy="196" r="27" fill="#C9DCAD"/><circle cx="52" cy="210" r="18" fill="#D6E5BD"/><circle cx="338" cy="194" r="27" fill="#C9DCAD"/><circle cx="310" cy="210" r="18" fill="#D6E5BD"/>';
+    // 草原と歩道
+    s += '<rect x="0" y="354" width="360" height="246" fill="#D9E6C1"/>';
+    s += '<rect x="0" y="354" width="360" height="46" fill="#EFE3CF"/><rect x="0" y="354" width="360" height="5" fill="#E0CFB4"/>';
+    for (var px = 30; px < 360; px += 60) s += '<path d="M' + px + ' 359v41" stroke="#E4D5BC" stroke-width="2"/>';
+    s += '<rect x="0" y="397" width="360" height="6" fill="#C7D8AA"/>';
+    // 玄関マットと飛び石
+    s += '<rect x="224" y="386" width="72" height="10" rx="5" fill="#D9B88C"/>';
+    s += '<ellipse cx="262" cy="424" rx="22" ry="7" fill="#EFE3CC"/><ellipse cx="256" cy="452" rx="25" ry="8" fill="#EFE3CC"/><ellipse cx="268" cy="484" rx="24" ry="8" fill="#F2E7D3"/>';
+    // 3つの台座
+    s += '<ellipse cx="62" cy="552" rx="54" ry="18" fill="#E3EFD0"/><ellipse cx="180" cy="556" rx="54" ry="18" fill="#E3EFD0"/><ellipse cx="298" cy="552" rx="54" ry="18" fill="#E3EFD0"/>';
+    // 草むらの小花
+    s += '<g><circle cx="14" cy="588" r="3.2" fill="#F3A9A2"/><circle cx="116" cy="592" r="3" fill="#F7D27A"/><circle cx="232" cy="590" r="3.2" fill="#F3A9A2"/><circle cx="346" cy="590" r="3" fill="#F7D27A"/><circle cx="140" cy="430" r="2.6" fill="#FFFDF8"/><circle cx="330" cy="432" r="2.6" fill="#F3A9A2"/><circle cx="24" cy="424" r="2.6" fill="#F7D27A"/></g>';
+    // 建物
+    s += '<rect x="40" y="150" width="280" height="206" rx="12" fill="#FFF7EA"/>';
+    s += '<rect x="40" y="326" width="280" height="30" rx="0" fill="#F3E6D2"/><rect x="40" y="326" width="280" height="4" fill="#E8D8BF"/>';
+    s += '<rect x="34" y="138" width="292" height="16" rx="8" fill="#B98055"/>';
+    // 屋根の看板
+    s += '<rect x="124" y="102" width="112" height="40" rx="20" fill="#FFFDF8" stroke="#C97F3D" stroke-width="4"/>';
+    s += '<path d="M159 121h30v10a15 11 0 0 1 -30 0z" fill="#C97F3D"/><path d="M189 123c8 0 9 11 0 12" fill="none" stroke="#C97F3D" stroke-width="4" stroke-linecap="round"/>';
+    s += '<path d="M167 113c-2-3 2-4 0-7M175 113c-2-3 2-4 0-7M183 113c-2-3 2-4 0-7" fill="none" stroke="#D9B48A" stroke-width="2.6" stroke-linecap="round"/>';
+    // オーニング
+    var aid = nid();
+    s += '<clipPath id="' + aid + '"><path d="M34 160H326L346 200H14Z"/></clipPath><g clip-path="url(#' + aid + ')">';
+    for (var i = 0; i < 12; i++) {
+      s += '<rect x="' + (6 + i * 28.5).toFixed(1) + '" y="156" width="28.6" height="48" fill="' + (i % 2 === 0 ? '#C97F3D' : '#FFF4E2') + '"/>';
+    }
+    s += '</g>';
+    for (i = 0; i < 12; i++) {
+      s += '<circle cx="' + (14 + (i + 0.5) * (332 / 12)).toFixed(1) + '" cy="199" r="13.5" fill="' + (i % 2 === 0 ? '#C97F3D' : '#FFF4E2') + '"/>';
+    }
+    // 窓
+    s += '<rect x="54" y="224" width="124" height="98" rx="12" fill="#FFFDF8" stroke="#B98055" stroke-width="5"/>';
+    s += '<rect x="62" y="232" width="108" height="82" rx="6" fill="#FFEFC9"/>';
+    // 窓辺のねこ
+    s += '<g><ellipse cx="150" cy="301" rx="13" ry="9" fill="#E7B77F"/><circle cx="150" cy="288" r="9.5" fill="#E7B77F"/>';
+    s += '<path d="M143 282l-3-8 8 4zM157 282l3-8-8 4z" fill="#E7B77F"/>';
+    s += '<circle cx="146.5" cy="288" r="1.4" fill="#46301F"/><circle cx="153.5" cy="288" r="1.4" fill="#46301F"/><path d="M148 292q2 2 4 0" fill="none" stroke="#46301F" stroke-width="1.6" stroke-linecap="round"/>';
+    s += '<path class="cat-tail" d="M162 305q11 1 9-10" fill="none" stroke="#E7B77F" stroke-width="5" stroke-linecap="round"/></g>';
+    s += '<rect x="48" y="319" width="136" height="8" rx="4" fill="#D9A866"/>';
+    // ドア
+    s += '<rect x="226" y="222" width="68" height="132" rx="10" fill="#C97F3D"/>';
+    s += '<rect x="232" y="228" width="56" height="126" rx="7" fill="#D99455"/>';
+    s += '<rect x="240" y="236" width="40" height="40" rx="6" fill="#FFEFC9" stroke="#B98055" stroke-width="3"/>';
+    s += '<circle cx="281" cy="302" r="3.8" fill="#F7D27A"/>';
+    // 植木（左右）
+    s += '<g><ellipse cx="24" cy="340" rx="7" ry="13" fill="#8DB880" transform="rotate(-24 24 340)"/><ellipse cx="42" cy="340" rx="7" ry="13" fill="#7FAE74" transform="rotate(24 42 340)"/><ellipse cx="33" cy="333" rx="6.5" ry="14" fill="#9CC48E"/><rect x="22" y="350" width="22" height="22" rx="6" fill="#C97F3D"/><rect x="19" y="347" width="28" height="8" rx="4" fill="#D99455"/></g>';
+    s += '<g><ellipse cx="318" cy="340" rx="7" ry="13" fill="#8DB880" transform="rotate(-24 318 340)"/><ellipse cx="336" cy="340" rx="7" ry="13" fill="#7FAE74" transform="rotate(24 336 340)"/><ellipse cx="327" cy="333" rx="6.5" ry="14" fill="#9CC48E"/><rect x="316" y="350" width="22" height="22" rx="6" fill="#E2A566"/><rect x="313" y="347" width="28" height="8" rx="4" fill="#EDB77B"/></g>';
+    return svg('0 0 360 600', cls, s);
+  }
+
+  // バリスタ（全身・シーンに立つ）
+  function baristaFull(cls) {
+    var s = '';
+    s += '<ellipse cx="50" cy="143" rx="27" ry="5" fill="#B9CB9E" opacity=".85"/>';
+    // 脚とくつ
+    s += '<rect x="39" y="108" width="9" height="28" rx="4" fill="#8A5A3A"/><rect x="52" y="108" width="9" height="28" rx="4" fill="#8A5A3A"/>';
+    s += '<ellipse cx="42" cy="138" rx="8" ry="5" fill="#5A3A26"/><ellipse cx="58" cy="138" rx="8" ry="5" fill="#5A3A26"/>';
+    // トレイを持つ手
+    s += '<path d="M31 76Q22 88 19 98" fill="none" stroke="#D99455" stroke-width="9" stroke-linecap="round"/><circle cx="18" cy="100" r="5.5" fill="#FFE2C6"/>';
+    s += '<ellipse cx="14" cy="104" rx="16" ry="4.5" fill="#E7C08F"/><rect x="8" y="92" width="12" height="9" rx="3" fill="#FFFDF8" stroke="#C97F3D" stroke-width="2"/><ellipse cx="14" cy="92" rx="6" ry="2" fill="#8A5A3A"/>';
+    // 体とエプロン
+    s += '<path d="M28 114c0-22 9-42 22-42s22 20 22 42z" fill="#D99455"/>';
+    s += '<path d="M37 114c0-20 5-34 13-34s13 14 13 34z" fill="#FFF6E7"/>';
+    s += heart(50, 98, 4.5, '#F3A9A2');
+    // 手をふる
+    s += '<path d="M72 76Q86 68 92 54" fill="none" stroke="#D99455" stroke-width="9" stroke-linecap="round"/><circle cx="93" cy="52" r="5.8" fill="#FFE2C6"/>';
+    s += '<path d="M96 40l4-3M99 48l5-1" stroke="#E2B98D" stroke-width="2.6" stroke-linecap="round"/>';
+    // くび・顔
+    s += '<rect x="45" y="60" width="10" height="10" rx="4" fill="#FFE2C6"/>';
+    s += '<circle cx="50" cy="40" r="21" fill="#FFE2C6"/>';
+    // 髪
+    s += '<circle cx="50" cy="15" r="10" fill="#7A4A2B"/><path d="M41 15q9-5 18 0" fill="none" stroke="#F3A9A2" stroke-width="3.6" stroke-linecap="round"/>';
+    s += '<path d="M29 40c0-13 9-23 21-23s21 10 21 23c-5-7-11-10-21-10s-16 3-21 10z" fill="#7A4A2B"/>';
+    s += '<path d="M30 38c-2 6-1 11 2 14-4-2-6-7-5-13zM70 38c2 6 1 11-2 14 4-2 6-7 5-13z" fill="#7A4A2B"/>';
+    // 顔パーツ
+    s += '<circle cx="42" cy="42" r="2.5" fill="#46301F"/><circle cx="58" cy="42" r="2.5" fill="#46301F"/>';
+    s += '<ellipse cx="36" cy="48" rx="3.8" ry="2.2" fill="#F7B5AA" opacity=".85"/><ellipse cx="64" cy="48" rx="3.8" ry="2.2" fill="#F7B5AA" opacity=".85"/>';
+    s += '<path d="M45 48q5 5.5 10 0" fill="none" stroke="#A9603A" stroke-width="2.4" stroke-linecap="round"/>';
+    s += heart(65, 32, 3.6, '#F3A9A2');
+    return svg('0 0 100 150', cls, s);
+  }
+
+  // おきゃくさん（歩いてくる人）
+  function customer(idx, cls) {
+    var hair = ['#5A3A26', '#3B2A2A', '#8A5A3A', '#C98A52', '#4A3F5B', '#6B4226'][idx % 6];
+    var shirt = ['#E58B7B', '#7FB3D5', '#F2C96B', '#9CC48E', '#C79AD6', '#E8A15C'][idx % 6];
+    var style = idx % 3;
+    var s = '';
+    s += '<rect x="16" y="43" width="5" height="11" rx="2.5" fill="#6B4A3A"/><rect x="23" y="43" width="5" height="11" rx="2.5" fill="#6B4A3A"/>';
+    s += '<rect x="11" y="26" width="22" height="21" rx="9" fill="' + shirt + '"/>';
+    s += '<rect x="6" y="29" width="7" height="14" rx="3.5" fill="' + shirt + '"/><rect x="31" y="29" width="7" height="14" rx="3.5" fill="' + shirt + '"/>';
+    s += '<circle cx="22" cy="16" r="10.5" fill="#FFE2C6"/>';
+    if (style === 0) s += '<path d="M11.5 16c0-7 4.5-12 10.5-12s10.5 5 10.5 12c-3-4-6-5.5-10.5-5.5S14.5 12 11.5 16z" fill="' + hair + '"/>';
+    else if (style === 1) s += '<path d="M11 17c-1-8 4-13 11-13s12 5 11 13c-2-2-3-4-4-6-4 3-10 3-14 0-1 2-2 4-4 6z" fill="' + hair + '"/>';
+    else s += '<path d="M11.5 15c0-6 4.5-11 10.5-11s10.5 5 10.5 11c0 4-1 6-2 4 1-4-2-7-8.5-7s-9.5 3-8.5 7c-1 2-2 0-2-4z" fill="' + hair + '"/><circle cx="22" cy="5" r="4" fill="' + hair + '"/>';
+    s += '<circle cx="18.5" cy="17" r="1.5" fill="#3B2A20"/><circle cx="25.5" cy="17" r="1.5" fill="#3B2A20"/><path d="M19.5 21.5q2.5 2.5 5 0" fill="none" stroke="#8A5A3A" stroke-width="1.8" stroke-linecap="round"/>';
+    s += '<ellipse cx="15" cy="20.5" rx="2.2" ry="1.3" fill="#F7B5AA" opacity=".8"/><ellipse cx="29" cy="20.5" rx="2.2" ry="1.3" fill="#F7B5AA" opacity=".8"/>';
+    return svg('0 0 44 58', cls, s);
+  }
+
+  // テラス席（席グレードで変化）
+  function terrace(lv, cls) {
+    var s = '<ellipse cx="60" cy="88" rx="50" ry="8" fill="#B7CC98" opacity=".55"/>';
+    // パラソル
+    if (lv >= 1) {
+      s += '<rect x="58" y="20" width="4" height="38" rx="2" fill="#B98055"/>';
+      var cid = nid();
+      s += '<defs><clipPath id="' + cid + '"><path d="M14 32Q60 0 106 32Z"/></clipPath></defs><g clip-path="url(#' + cid + ')">';
+      for (var i = 0; i < 6; i++) s += '<rect x="' + (10 + i * 16.6).toFixed(1) + '" y="0" width="16.7" height="36" fill="' + (i % 2 === 0 ? '#C97F3D' : '#FFF4E2') + '"/>';
+      s += '</g>';
+      s += '<path d="M14 32Q60 0 106 32Z" fill="none" stroke="#B98055" stroke-width="2.5" stroke-linejoin="round"/>';
+      if (lv >= 3) s += '<circle cx="60" cy="12" r="11" fill="#FBE7A6" opacity=".4"/><circle cx="60" cy="12" r="5" fill="#FBE7A6" stroke="#F0B95A" stroke-width="2"/>';
+    }
+    // いす（左右）
+    s += '<rect x="10" y="46" width="13" height="30" rx="6" fill="#C97F3D"/><rect x="20" y="68" width="18" height="7" rx="3.5" fill="#E2A566"/><path d="M22 75v10M35 75v10" stroke="#A96F45" stroke-width="4" stroke-linecap="round"/>';
+    s += '<rect x="97" y="46" width="13" height="30" rx="6" fill="#C97F3D"/><rect x="82" y="68" width="18" height="7" rx="3.5" fill="#E2A566"/><path d="M85 75v10M98 75v10" stroke="#A96F45" stroke-width="4" stroke-linecap="round"/>';
+    if (lv >= 2) {
+      s += '<rect x="21" y="62" width="16" height="7" rx="3.5" fill="#F3A9A2"/><rect x="83" y="62" width="16" height="7" rx="3.5" fill="#A5C892"/>';
+      s += '<g><circle cx="8" cy="76" r="4" fill="#F3A9A2"/><circle cx="17" cy="81" r="4" fill="#F7D27A"/><circle cx="6" cy="85" r="3.6" fill="#FFFDF8"/></g>';
+    }
+    // テーブル
+    s += '<rect x="57" y="58" width="6" height="22" rx="2" fill="#A96F45"/><ellipse cx="60" cy="82" rx="16" ry="4.5" fill="#B98055"/>';
+    s += '<ellipse cx="60" cy="55" rx="31" ry="10" fill="#D08A4C"/><ellipse cx="60" cy="53" rx="31" ry="10" fill="#E2A566"/>';
+    // カップとケーキ
+    s += '<rect x="50" y="41" width="12" height="9" rx="3" fill="#FFFDF8" stroke="#C97F3D" stroke-width="2"/><ellipse cx="56" cy="41" rx="6" ry="2" fill="#8A5A3A"/>';
+    if (lv >= 1) s += '<path d="M65 47l13 0l-2-8l-7-3z" fill="#FBE3B8" stroke="#D9A866" stroke-width="1.8"/><circle cx="70" cy="38" r="2.6" fill="#E8705F"/>';
+    // バント（旗飾り）
+    if (lv >= 3) {
+      s += '<path d="M4 14Q60 30 116 14" fill="none" stroke="#C98A52" stroke-width="2"/>';
+      var cols = ['#F3A9A2', '#F7D27A', '#8DB880', '#B7D3EE', '#F3A9A2', '#F7D27A', '#8DB880'];
+      var xs = [14, 30, 46, 60, 74, 90, 106];
+      var ys = [16, 20.5, 23.5, 24.5, 23.5, 20.5, 16];
+      for (var k = 0; k < 7; k++) s += '<path d="M' + (xs[k] - 4) + ' ' + ys[k] + ' L' + (xs[k] + 4) + ' ' + ys[k] + ' L' + xs[k] + ' ' + (ys[k] + 8) + 'Z" fill="' + cols[k] + '"/>';
+    }
+    return svg('0 0 120 96', cls, s);
+  }
+
+  // 内装・居心地（内装グレードで変化）
+  function decor(lv, cls) {
+    var s = '<ellipse cx="60" cy="88" rx="48" ry="8" fill="#B7CC98" opacity=".55"/>';
+    // バント（旗飾り）
+    if (lv >= 1) {
+      s += '<path d="M6 14Q60 32 114 14" fill="none" stroke="#C98A52" stroke-width="2"/>';
+      var cols = ['#F3A9A2', '#F7D27A', '#8DB880', '#B7D3EE', '#F3A9A2', '#F7D27A', '#8DB880'];
+      var xs = [15, 31, 47, 61, 75, 91, 107];
+      var ys = [17, 22, 25, 26, 25, 22, 17];
+      for (var k = 0; k < 7; k++) s += '<path d="M' + (xs[k] - 4) + ' ' + ys[k] + ' L' + (xs[k] + 4) + ' ' + ys[k] + ' L' + xs[k] + ' ' + (ys[k] + 8) + 'Z" fill="' + cols[k] + '"/>';
+    }
+    // フロアランプ
+    s += '<circle cx="86" cy="30" r="14" fill="#FBE7A6" opacity=".4"/>';
+    s += '<rect x="84" y="30" width="4" height="52" rx="2" fill="#B98055"/><ellipse cx="86" cy="84" rx="12" ry="4" fill="#A96F45"/>';
+    s += '<path d="M70 30q16-20 32 0z" fill="#F2B36B"/><circle cx="86" cy="31" r="4.5" fill="#FBE7A6"/>';
+    // 大きな植木
+    s += '<ellipse cx="39" cy="44" rx="6" ry="16" fill="#8DB880"/><ellipse cx="26" cy="52" rx="6" ry="14" fill="#7FAE74" transform="rotate(-32 26 52)"/><ellipse cx="52" cy="52" rx="6" ry="14" fill="#9CC48E" transform="rotate(32 52 52)"/><ellipse cx="30" cy="40" rx="5" ry="12" fill="#A5C892" transform="rotate(-16 30 40)"/><ellipse cx="48" cy="40" rx="5" ry="12" fill="#8DB880" transform="rotate(16 48 40)"/>';
+    s += '<path d="M22 66h34l-4 18c-1 3-4 4-13 4s-12-1-13-4z" fill="#D99455"/><rect x="19" y="61" width="40" height="8" rx="4" fill="#E8AE73"/>';
+    // お花（lv2〜）
+    if (lv >= 2) {
+      s += '<g><path d="M12 86V74M22 86V70M6 86V78" stroke="#6FA467" stroke-width="2.4" stroke-linecap="round"/><circle cx="12" cy="72" r="4.5" fill="#F3A9A2"/><circle cx="22" cy="68" r="4.5" fill="#F7D27A"/><circle cx="6" cy="76" r="4" fill="#FFFDF8"/></g>';
+    }
+    // ハートの看板と電飾（lv3〜）
+    if (lv >= 3) {
+      s += '<path d="M60 26v8" stroke="#C98A52" stroke-width="2"/><circle cx="60" cy="42" r="11" fill="#FFFDF8" stroke="#C98A52" stroke-width="3"/>' + heart(60, 42, 5, '#F0807A');
+      s += '<circle cx="31" cy="22" r="2.4" fill="#F9D45C"/><circle cx="91" cy="22" r="2.4" fill="#F9D45C"/><circle cx="76" cy="26" r="2.4" fill="#F9D45C"/><circle cx="46" cy="26" r="2.4" fill="#F9D45C"/>';
+    }
+    return svg('0 0 120 96', cls, s);
+  }
+
+  // メニュー看板（A型スタンド）
+  function menuBoard(cls) {
+    var s = '<ellipse cx="55" cy="89" rx="38" ry="7" fill="#B7CC98" opacity=".55"/>';
+    s += '<path d="M22 44L12 88M88 44L98 88" stroke="#B98055" stroke-width="6" stroke-linecap="round"/>';
+    s += '<rect x="44" y="5" width="22" height="10" rx="5" fill="#C98A52"/>';
+    s += '<rect x="17" y="11" width="76" height="64" rx="9" fill="#C98A52"/><rect x="23" y="17" width="64" height="52" rx="5" fill="#5F4636"/>';
+    // チョークアート（カップ・ケーキ・ハート）
+    s += '<g fill="none" stroke="#FFF6E6" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round">';
+    s += '<path d="M34 38h17v9a8.5 8.5 0 0 1 -17 0z"/><path d="M51 40c5 0 6 6 0 7"/><path d="M38 30c-1.5-3 1.5-4 0-7M46 30c-1.5-3 1.5-4 0-7"/>';
+    s += '<path d="M62 60l15 0l-2-13l-10-4z"/><path d="M75 52v8M64 52l11-4"/>';
+    s += '<path d="M32 62q8 3 16 1"/>';
+    s += '</g>';
+    s += heart(71, 32, 4.2, '#F3A9A2');
+    return svg('0 0 110 96', cls, s);
+  }
+
+  // 窓の中のエスプレッソマシン（厨房グレードで変化）
+  function espresso(lv, cls) {
+    var s = '';
+    if (lv >= 1) s += sparkle(17, 28, 5, '#F7D27A') + sparkle(86, 32, 4.2, '#F7D27A');
+    if (lv >= 3) s += '<circle cx="50" cy="58" r="45" fill="none" stroke="#F7D27A" stroke-width="3" stroke-dasharray="3 8" opacity=".85"/>';
+    s += '<rect x="20" y="34" width="60" height="54" rx="11" fill="#C97F3D"/>';
+    s += '<rect x="25" y="27" width="50" height="13" rx="6.5" fill="#E2A566"/>';
+    s += '<rect x="27" y="44" width="24" height="14" rx="4" fill="#FFF4E2"/><circle cx="34" cy="51" r="2.6" fill="#E8705F"/><circle cx="43" cy="51" r="2.6" fill="#8DB880"/>';
+    s += '<circle cx="65" cy="49" r="7" fill="#FFFDF8" stroke="#A9601F" stroke-width="2"/><path d="M65 49l3-4" stroke="#A9601F" stroke-width="2" stroke-linecap="round"/>';
+    s += '<rect x="42" y="64" width="16" height="6" rx="2" fill="#8A5A3A"/><rect x="46" y="70" width="8" height="4" fill="#6B4226"/>';
+    s += '<path d="M38 78h24l-3 11c-1 3-4 4-9 4s-8-1-9-4z" fill="#FFFDF8" stroke="#C97F3D" stroke-width="2.6"/><rect x="37" y="76" width="26" height="4" rx="2" fill="#8A5A3A"/>';
+    s += '<path d="M79 58l8 16" stroke="#8A5A3A" stroke-width="4" stroke-linecap="round"/><circle cx="80" cy="54" r="4" fill="#E2A566" stroke="#A9601F" stroke-width="2"/>';
+    s += '<path class="steam" d="M91 78c-2-3 2-4 0-7" fill="none" stroke="#D9C2A0" stroke-width="2.4" stroke-linecap="round"/>';
+    if (lv >= 2) {
+      s += '<rect x="78" y="22" width="11" height="8" rx="2" fill="#FFFDF8" stroke="#C97F3D" stroke-width="2"/><rect x="80" y="14" width="10" height="8" rx="2" fill="#FFFDF8" stroke="#C97F3D" stroke-width="2"/>';
+    }
+    return svg('0 0 100 100', cls, s);
+  }
+
+  // お天道さま・雲（CSSアニメ用）
+  function sunBig(cls) {
+    var rays = '';
+    for (var i = 0; i < 12; i++) {
+      var a = (i * 30) * Math.PI / 180;
+      rays += '<path d="M' + (40 + Math.cos(a) * 25).toFixed(1) + ' ' + (40 + Math.sin(a) * 25).toFixed(1) + 'L' + (40 + Math.cos(a) * 33).toFixed(1) + ' ' + (40 + Math.sin(a) * 33).toFixed(1) + '"/>';
+    }
+    return svg('0 0 80 80', cls, '<g class="sun-rays" stroke="#F2B552" stroke-width="5" stroke-linecap="round">' + rays + '</g><circle cx="40" cy="40" r="25" fill="#F8CF6A" opacity=".28"/><circle cx="40" cy="40" r="18" fill="#F8CF6A"/>');
+  }
+  function cloudWrap(cls, fill) {
+    var c = fill || '#FFFDF8';
+    return svg('0 0 96 44', cls, '<ellipse cx="34" cy="27" rx="24" ry="12" fill="' + c + '"/><ellipse cx="56" cy="21" rx="20" ry="15" fill="' + c + '"/><ellipse cx="74" cy="28" rx="16" ry="10" fill="' + c + '"/><rect x="12" y="27" width="76" height="12" rx="6" fill="' + c + '"/>');
+  }
+
   window.ILLUS = {
     cafe: cafe,
     barista: barista,
+    baristaFull: baristaFull,
     happy: happy,
     weather: weather,
+    sceneBase: sceneBase,
+    customer: customer,
+    terrace: terrace,
+    decor: decor,
+    menuBoard: menuBoard,
+    espresso: espresso,
+    sunBig: sunBig,
+    cloudWrap: cloudWrap,
     menu: function (id, cls) {
       switch (id) {
         case 'coffee': return menuCoffee(cls);
@@ -1046,8 +1436,12 @@ button { font-family: inherit; }
 </script>
 <script>
 /* ============================================================
-   マイカフェ経営記（シンプル版） - 画面まわり
-   1画面だけ。操作は「開店する」＋買い物ボタンだけ。
+   マイカフェ経営記（インタラクティブ版） - 画面まわり
+   メイン画面は「タップできるカフェのジオラマ」。
+   ・OPENサイン（ドア）をタップ → おきゃくさんが歩いてきて開店
+   ・バリスタをタップ → 今日の予報をしゃべる
+   ・窓のエスプレッソマシン → 厨房グレードアップ
+   ・草むらの 席 / メニュー看板 / 内装 → それぞれグレードアップやメニュー開発
    ============================================================ */
 (function () {
   'use strict';
@@ -1057,15 +1451,17 @@ button { font-family: inherit; }
   var SAVE_KEY = 'mycafe-keiei-simple-v1';
 
   function $(sel) { return document.querySelector(sel); }
-  var viewEl, hudEl, overlayEl, sheetEl, titleEl, toastEl;
+  var stageEl, wrapEl, hudEl, overlayEl, sheetEl, titleEl, toastEl, fxEl;
 
   var S = null;
   var sheetState = { mode: null, report: null };
   var sheetSeq = 0;
+  var sceneSeq = 0;
   var toastTimer = null;
+  var talkStep = 0;     // 0=なし 1=予報 2=ヒント
+  var busy = false;     // 開店アニメ中
 
   function fmt(n) { return E.fmtYen(n); }
-  function pad2(n) { return (n < 10 ? '0' : '') + n; }
 
   // ---------- セーブ・ロード ----------
   function save() {
@@ -1081,9 +1477,6 @@ button { font-family: inherit; }
       return s;
     } catch (e) { return null; }
   }
-  function delSave() {
-    try { localStorage.removeItem(SAVE_KEY); } catch (e) {}
-  }
 
   // ---------- トースト ----------
   function toast(msg) {
@@ -1091,7 +1484,7 @@ button { font-family: inherit; }
     toastEl.textContent = msg;
     toastEl.classList.add('show');
     clearTimeout(toastTimer);
-    toastTimer = setTimeout(function () { toastEl.classList.remove('show'); }, 2400);
+    toastTimer = setTimeout(function () { toastEl.classList.remove('show'); }, 2500);
   }
 
   // ---------- ボトムシート ----------
@@ -1134,7 +1527,11 @@ button { font-family: inherit; }
   // ============================================================
   function renderTitle() {
     $('#title-badge').innerHTML = I.happy('');
-    $('#title-deco').innerHTML = I.menu('coffee') + I.menu('cake') + I.menu('parfait');
+    var deco = '';
+    E.MENU.forEach(function (m) {
+      if (m.id === 'coffee' || m.id === 'cake' || m.id === 'parfait') deco += '<div>' + I.menu(m.id) + '</div>';
+    });
+    $('#title-deco').innerHTML = deco;
 
     var sv = loadSave();
     var btns = $('#title-buttons');
@@ -1151,6 +1548,7 @@ button { font-family: inherit; }
 
   function showTitleScreen() {
     S = null;
+    busy = false;
     sheetState = { mode: null, report: null };
     $('#game').classList.add('hidden');
     titleEl.classList.remove('hidden');
@@ -1167,7 +1565,23 @@ button { font-family: inherit; }
   function showGame() {
     titleEl.classList.add('hidden');
     $('#game').classList.remove('hidden');
-    render(false);
+    render();
+    fitStage();
+    requestAnimationFrame(fitStage);
+  }
+
+  // ============================================================
+  // ステージのサイズ合わせ（360×600 の設計を画面にフィットさせる）
+  // ============================================================
+  function fitStage() {
+    if (!stageEl || !wrapEl || !wrapEl.clientWidth) return;
+    var w = wrapEl.clientWidth, h = wrapEl.clientHeight;
+    if (w < 10 || h < 10) return;
+    var scale = Math.min(w / 360, h / 600);
+    stageEl.style.width = (360 * scale) + 'px';
+    stageEl.style.height = (600 * scale) + 'px';
+    stageEl.style.setProperty('--u', scale + 'px');
+    if (fxEl) fxEl.style.setProperty('--u', scale + 'px');
   }
 
   // ============================================================
@@ -1184,107 +1598,310 @@ button { font-family: inherit; }
       '<div class="hud-bar"><i style="width:' + done + '%"></i></div>';
   }
 
-  function render(keepScroll) {
-    var st = viewEl.scrollTop;
+  function bumpMoney() {
+    var p = document.querySelector('.hud-pill.money');
+    if (!p) return;
+    p.classList.remove('bump');
+    void p.offsetWidth;
+    p.classList.add('bump');
+  }
+
+  function animateMoneyInHud(from, to) {
+    var el = document.querySelector('.hud-pill.money b');
+    if (!el) return;
+    bumpMoney();
+    var start = null, dur = 760;
+    function step(ts) {
+      if (start === null) start = ts;
+      var p = Math.min(1, (ts - start) / dur);
+      var ease = 1 - Math.pow(1 - p, 3);
+      el.textContent = fmt(Math.round(from + (to - from) * ease));
+      if (p < 1) requestAnimationFrame(step);
+    }
+    requestAnimationFrame(step);
+  }
+
+  // ============================================================
+  // シーン（ジオラマ）の描画
+  // ============================================================
+  function render() {
     renderHUD();
-    viewEl.innerHTML = viewHome();
-    viewEl.scrollTop = keepScroll ? st : 0;
+    renderScene();
+    fitStage();
   }
 
-  function refresh() {
-    save();
-    render(true);
-  }
-
-  // ============================================================
-  // メイン画面
-  // ============================================================
-  function viewHome() {
+  function renderScene() {
+    if (!S) return;
+    sceneSeq++;
     var m = E.calc(S);
     var w = m.weather;
-    var remaining = E.CFG.goalDays - S.day + 1;
-    var goalText = (S.goalDone || remaining < 1)
-      ? '🎉 ランクはっぴょうは終わったよ。このままお店をそだて続けよう！'
-      : '🎯 30日目にランクはっぴょう！（あと' + remaining + '日）';
+    var phases = ['morning', 'noon', 'sunset'];
+    stageEl.className = 'phase-' + phases[Math.floor((S.day - 1) / 10) % 3] + ' wx-' + w.key;
+    stageEl.innerHTML = sceneHtml(w);
+    // はじめての日はふきだしで予報を出す
+    var firstVisit = (S.day === 1 && S.totalCust === 0);
+    talkStep = firstVisit ? 1 : 0;
+    updateSpeech();
+  }
 
+  function dotsHtml(lv) {
+    var s = '';
+    for (var i = 0; i < E.CFG.maxLevel; i++) s += '<span' + (i < lv ? '' : ' class="off"') + '>' + (i < lv ? '●' : '○') + '</span>';
+    return s;
+  }
+
+  function tagClass(cost) {
+    if (cost === null) return 'max';
+    return S.money < cost ? 'poor' : 'canbuy';
+  }
+
+  function cloudHtml(n, fill) {
+    var conf = [
+      { l: 4, t: 5, w: 24, d: 46, delay: -8, o: 1 },
+      { l: 46, t: 12, w: 18, d: 60, delay: -34, o: .9 },
+      { l: 70, t: 2.5, w: 21, d: 52, delay: -22, o: .92 },
+      { l: 26, t: 16, w: 15, d: 66, delay: -48, o: .82 }
+    ];
+    var s = '';
+    for (var i = 0; i < n; i++) {
+      var c = conf[i];
+      s += '<div class="cloud" style="left:' + c.l + '%;top:' + c.t + '%;width:' + c.w + '%;animation-duration:' + c.d + 's;animation-delay:' + c.delay + 's;opacity:' + c.o + '">' + I.cloudWrap('', fill) + '</div>';
+    }
+    return s;
+  }
+
+  function machineHtml() {
+    var lv = S.shop.kitchen;
+    var cost = E.shopCost(S, 'kitchen');
+    return '<button class="machine-hot" data-act="shop" data-key="kitchen" aria-label="厨房グレードアップ">' +
+      '<span class="machine-art">' + I.espresso(lv) + '</span>' +
+      '<span class="tag-pill ' + tagClass(cost) + '">' +
+        '<span class="tp-name">厨房 <span class="dots">' + dotsHtml(lv) + '</span></span>' +
+        '<span class="tp-price">' + (cost === null ? 'MAX' : fmt(cost)) + '</span>' +
+      '</span>' +
+    '</button>';
+  }
+
+  function shopStationHtml(key) {
+    var lv = S.shop[key];
+    var cost = E.shopCost(S, key);
+    var name = key === 'seats' ? '席をふやす' : '内装をかえる';
+    var art = key === 'seats' ? I.terrace(lv) : I.decor(lv);
+    return '<button class="st st-' + (key === 'seats' ? 'seats' : 'decor') + '" data-act="shop" data-key="' + key + '" aria-label="' + name + '">' +
+      '<span class="st-art">' + art + '</span>' +
+      '<span class="tag-pill ' + tagClass(cost) + '">' +
+        '<span class="tp-name">' + name + ' <span class="dots">' + dotsHtml(lv) + '</span></span>' +
+        '<span class="tp-price">' + (cost === null ? 'MAX' : fmt(cost)) + '</span>' +
+      '</span>' +
+    '</button>';
+  }
+
+  function menuStationHtml() {
+    var locked = E.MENU.filter(function (x) { return !S.menu[x.id]; });
+    var affordable = locked.filter(function (x) { return S.money >= x.cost; });
+    var minCost = Infinity;
+    locked.forEach(function (x) { if (x.cost < minCost) minCost = x.cost; });
+    var tagCls = locked.length === 0 ? 'max' : (affordable.length > 0 ? 'canbuy' : '');
+    return '<button class="st st-menu" data-act="menu-open" aria-label="メニューをふやす">' +
+      '<span class="st-art">' + I.menuBoard() + '</span>' +
+      '<span class="tag-pill ' + tagCls + '">' +
+        '<span class="tp-name">メニューをふやす</span>' +
+        '<span class="tp-price">' + (locked.length ? '開発 ' + fmt(minCost) + (locked.length > 1 ? '〜' : '') : 'コンプリート！') + '</span>' +
+      '</span>' +
+      (affordable.length > 0 ? '<span class="notif">' + affordable.length + '</span>' : '') +
+    '</button>';
+  }
+
+  function sceneHtml(w) {
     var html = '';
-
-    // --- ヒーロー ---
-    html += '<section class="card hero">' +
-      '<div class="hero-art">' + I.cafe('cafe-svg') + '</div>' +
-      '<div class="owner-row">' +
-        '<div class="owner-avatar">' + I.barista('barista-svg') + '</div>' +
-        '<div class="bubble">' +
-          '<div class="bubble-wx">' + I.weather(w.key, 'wx-svg') + '<span>' + w.label + '・' + w.note + '</span></div>' +
-          '<div class="bubble-main">今日は <b>約' + m.customers + '人</b> きそう！<br><span>売上よそう <b>' + fmt(m.expectedSales) + '</b></span></div>' +
-          (m.full ? '<div class="bubble-warn">😢 席が足りず ' + (Math.round(m.potential) - m.capacity) + '人ほど入れなさそう…</div>' : '') +
-        '</div>' +
-      '</div>' +
-      '<button class="btn big hero-open" data-act="open"><span>☕ 開店する</span></button>' +
-      '<div class="hero-goal">' + goalText + '</div>' +
-    '</section>';
-
-    // --- メニュー ---
-    html += '<div class="sec-h"><span>🍰 メニューをふやす</span><small>よこにスワイプ →</small></div>';
-    html += '<div class="menu-scroll">';
-    E.MENU.forEach(function (item) { html += menuCard(item); });
+    // 空（太陽・雲）
+    html += '<div class="sky-layer">';
+    if (w.key === 'sunny') {
+      html += '<div class="sun-wrap">' + I.sunBig('') + '</div>' + cloudHtml(2, '#FFFDF8');
+    } else if (w.key === 'cloudy') {
+      html += '<div class="sun-wrap dim">' + I.sunBig('') + '</div>' + cloudHtml(3, '#FFFDF8');
+    } else {
+      html += cloudHtml(3, '#C4D1DE');
+    }
     html += '</div>';
-
-    // --- お店グレードアップ ---
-    html += '<div class="sec-h"><span>🏠 お店をグレードアップ</span><small>それぞれ3回まで</small></div>';
-    html += '<div class="shop-list">';
-    E.SHOP.forEach(function (def) { html += shopCard(def); });
-    html += '</div>';
-
+    // 雨
+    if (w.key === 'rain') {
+      html += '<div class="rain">';
+      for (var i = 0; i < 26; i++) {
+        var left = (i * 37 + 11) % 100;
+        var dur = 0.55 + ((i * 13) % 7) * 0.06;
+        var delay = -((i * 29) % 17) * 0.07;
+        html += '<i style="left:' + left + '%;animation-duration:' + dur.toFixed(2) + 's;animation-delay:' + delay.toFixed(2) + 's"></i>';
+      }
+      html += '</div>';
+    }
+    // 建物と地面
+    html += '<div class="scene-base">' + I.sceneBase() + '</div>';
+    // 窓の中のマシン
+    html += machineHtml();
+    // バリスタ
+    html += '<button class="barista" data-act="talk" aria-label="バリスタにはなしかける"><span class="barista-art">' + I.baristaFull('') + '</span><span class="talk-dot">💬</span></button>';
+    // 開店ホットスポット
+    html += '<button class="open-hotspot" data-act="open" aria-label="OPENサインをタップして開店"><span class="open-sign">OPEN</span></button>';
+    html += '<div class="open-hint" aria-hidden="true">👇 タップして開店！</div>';
+    // 草むらの3つ
+    html += shopStationHtml('seats');
+    html += menuStationHtml();
+    html += shopStationHtml('interior');
+    // ふきだし
+    html += '<div class="speech hidden" id="speech"></div>';
     return html;
   }
 
-  function menuCard(item) {
-    if (S.menu[item.id]) {
-      var eff = item.cost === 0 ? item.note : ('客単価 +' + fmt(item.ticket) + ' ／ 評判 +' + item.rep);
-      return '<div class="menu-card owned">' +
-        '<div class="menu-illus">' + I.menu(item.id) + '</div>' +
-        '<div class="menu-name">' + item.name + '</div>' +
-        '<div class="menu-effect">' + eff + '</div>' +
-        '<div class="menu-foot"><span class="owned-badge">✔ 販売中</span></div>' +
-      '</div>';
-    }
-    var poor = S.money < item.cost;
-    return '<div class="menu-card locked">' +
-      '<div class="menu-illus">' + I.menu(item.id) + '</div>' +
-      '<div class="menu-name">' + item.name + '</div>' +
-      '<div class="menu-effect">客単価 +' + fmt(item.ticket) + '<br>評判 +' + item.rep + '</div>' +
-      '<div class="menu-foot"><button class="btn sm" data-act="menu" data-id="' + item.id + '"' + (poor ? ' disabled' : '') + '>開発 ' + fmt(item.cost) + '</button></div>' +
-    '</div>';
+  // ---------- ふきだし ----------
+  function forecastHtml() {
+    var m = E.calc(S);
+    var w = m.weather;
+    var lost = Math.max(0, Math.round(m.potential) - m.capacity);
+    return '<div class="speech-wx">' + I.weather(w.key) + '<span>' + w.label + '・' + w.note + '</span></div>' +
+      '<div class="speech-main">今日は <b>約' + m.customers + '人</b> きそう！<br>売上よそう <b>' + fmt(m.expectedSales) + '</b></div>' +
+      (m.full ? '<div class="speech-warn">😢 席が足りず ' + lost + '人ほど入れなさそう…</div>' : '');
+  }
+  function tipHtml() {
+    return '<div class="speech-main">💡 お店のものをタップすると、メニューや席をパワーアップできるよ！<br><b>OPEN</b> をタップすると開店！</div>';
+  }
+  function updateSpeech() {
+    var sp = document.getElementById('speech');
+    if (!sp) return;
+    if (talkStep === 0) { sp.classList.add('hidden'); return; }
+    sp.classList.remove('hidden');
+    sp.innerHTML = talkStep === 1 ? forecastHtml() : tipHtml();
+    // アニメーションをやり直す
+    sp.style.animation = 'none';
+    void sp.offsetWidth;
+    sp.style.animation = '';
   }
 
-  function shopCard(def) {
-    var lv = S.shop[def.id];
-    var cost = E.shopCost(S, def.id);
-    var max = cost === null;
-    var dots = '';
-    for (var i = 0; i < E.CFG.maxLevel; i++) {
-      dots += '<span' + (i < lv ? '' : ' class="off"') + '>' + (i < lv ? '●' : '○') + '</span>';
+  // ============================================================
+  // エフェクト（コイン・キラキラ・ふわっと数字）
+  // ============================================================
+  function appRect() { return $('#app').getBoundingClientRect(); }
+  function stagePoint(xPct, yPct) {
+    var a = appRect(), sr = stageEl.getBoundingClientRect();
+    return { x: (sr.left - a.left) + sr.width * xPct / 100, y: (sr.top - a.top) + sr.height * yPct / 100 };
+  }
+  function fxFloat(text, xPct, yPct, cls) {
+    if (!fxEl) return;
+    var pt = stagePoint(xPct, yPct);
+    var el = document.createElement('div');
+    el.className = 'fx-float ' + (cls || '');
+    el.textContent = text;
+    el.style.left = pt.x + 'px';
+    el.style.top = pt.y + 'px';
+    fxEl.appendChild(el);
+    setTimeout(function () { if (el.parentNode) el.parentNode.removeChild(el); }, 1500);
+  }
+  function fxFloatAtEl(targetEl, text, cls) {
+    if (!fxEl || !targetEl) return;
+    var a = appRect(), r = targetEl.getBoundingClientRect();
+    var el = document.createElement('div');
+    el.className = 'fx-float ' + (cls || '');
+    el.textContent = text;
+    el.style.left = (r.left + r.width / 2 - a.left) + 'px';
+    el.style.top = (r.top + r.height * 0.3 - a.top) + 'px';
+    fxEl.appendChild(el);
+    setTimeout(function () { if (el.parentNode) el.parentNode.removeChild(el); }, 1500);
+  }
+  function fxBurst(targetEl, colors) {
+    if (!fxEl || !targetEl) return;
+    var a = appRect(), r = targetEl.getBoundingClientRect();
+    var cx = r.left + r.width / 2 - a.left, cy = r.top + r.height * 0.42 - a.top;
+    var chars = ['✦', '✧', '★', '✦', '✧', '★', '✦', '✧', '★'];
+    for (var i = 0; i < 9; i++) {
+      var ang = (i / 9) * Math.PI * 2 + 0.35;
+      var dist = r.width * (0.42 + (i % 3) * 0.14);
+      var s = document.createElement('span');
+      s.className = 'fx-spark';
+      s.textContent = chars[i];
+      s.style.left = cx + 'px';
+      s.style.top = cy + 'px';
+      s.style.fontSize = 'calc(var(--u) * ' + (16 + (i % 3) * 5) + ')';
+      s.style.color = colors[i % colors.length];
+      s.style.setProperty('--dx', (Math.cos(ang) * dist).toFixed(1) + 'px');
+      s.style.setProperty('--dy', (Math.sin(ang) * dist - 10).toFixed(1) + 'px');
+      s.style.animationDelay = (i * 16) + 'ms';
+      fxEl.appendChild(s);
+      (function (node) { setTimeout(function () { if (node.parentNode) node.parentNode.removeChild(node); }, 1050); })(s);
     }
-    var desc;
-    if (def.id === 'seats') {
-      var cap = E.CFG.baseCapacity + lv * E.CFG.seatStep;
-      desc = max ? ('お客さんを ' + cap + '人まで入れられる！') : ('入れられるお客さん ' + cap + '人 → ' + (cap + E.CFG.seatStep) + '人');
-    } else if (def.id === 'kitchen') {
-      desc = 'お客さん +' + E.CFG.kitchenCustomers + '人 ／ 客単価 +' + fmt(E.CFG.kitchenTicket);
-    } else {
-      desc = '評判 +' + E.CFG.interiorRep + '（★ +' + (E.CFG.interiorRep / 20).toFixed(1) + '）';
+  }
+  function fxCoins(n) {
+    if (!fxEl) return;
+    var a = appRect(), sr = stageEl.getBoundingClientRect();
+    var pill = document.querySelector('.hud-pill.money b');
+    var pr = pill ? pill.getBoundingClientRect() : null;
+    for (var i = 0; i < n; i++) {
+      var x0 = (sr.left - a.left) + sr.width * (0.56 + (i - 1) * 0.06);
+      var y0 = (sr.top - a.top) + sr.height * 0.58;
+      var el = document.createElement('div');
+      el.className = 'fx-coin';
+      el.textContent = '¥';
+      el.style.left = x0 + 'px';
+      el.style.top = y0 + 'px';
+      var tx = (pr ? pr.left + pr.width / 2 - a.left : a.width / 2) - x0;
+      var ty = (pr ? pr.top + pr.height / 2 - a.top : 24) - y0;
+      el.style.setProperty('--tx', tx.toFixed(1) + 'px');
+      el.style.setProperty('--ty', ty.toFixed(1) + 'px');
+      el.style.animationDelay = (i * 45) + 'ms';
+      fxEl.appendChild(el);
+      (function (node) { setTimeout(function () { if (node.parentNode) node.parentNode.removeChild(node); }, 1050); })(el);
     }
-    return '<div class="shop-card' + (max ? ' maxed' : '') + '">' +
-      '<div class="shop-illus">' + I.shop(def.id) + '</div>' +
-      '<div class="shop-info">' +
-        '<div class="shop-name">' + def.name + ' <span class="dots">' + dots + '</span></div>' +
-        '<div class="shop-desc">' + desc + '</div>' +
-      '</div>' +
-      (max
-        ? '<span class="shop-max">MAX</span>'
-        : '<button class="btn sm shop-btn" data-act="shop" data-key="' + def.id + '"' + (S.money < cost ? ' disabled' : '') + '>' + fmt(cost) + '</button>') +
-    '</div>';
+  }
+
+  // ============================================================
+  // 開店（メインのインタラクション）
+  // ============================================================
+  function runOpen() {
+    if (busy || !S || sheetState.mode) return;
+    busy = true;
+    var seq = sceneSeq;
+    var rep = E.simulateDay(S);
+
+    // ふきだしを消して、開店の合図
+    talkStep = 0;
+    updateSpeech();
+    stageEl.classList.add('is-open');
+    var hint = stageEl.querySelector('.open-hint');
+    if (hint) hint.style.display = 'none';
+
+    // おきゃくさんが歩いてくる
+    var emojis = E.MENU.filter(function (x) { return S.menu[x.id]; }).map(function (x) { return x.emoji; });
+    var nC = Math.min(3, Math.max(1, Math.ceil(rep.served / 8)));
+    var els = [];
+    for (var i = 0; i < nC; i++) {
+      var c = document.createElement('div');
+      c.className = 'customer';
+      c.style.top = (57.2 + (i % 2) * 0.9) + '%';
+      c.innerHTML = '<div class="c-inner"><div class="c-order">' + emojis[(i + rep.day) % emojis.length] + '</div>' + I.customer(i + rep.day, '') + '</div>';
+      stageEl.appendChild(c);
+      els.push(c);
+    }
+    var walk = 720, stagger = 110, base = 50;
+    els.forEach(function (c, idx) {
+      var t0 = base + idx * stagger;
+      setTimeout(function () { if (seq !== sceneSeq) return; c.classList.add('go'); }, t0);
+      setTimeout(function () { if (seq !== sceneSeq) return; c.classList.add('out'); }, t0 + walk);
+    });
+    var arrived = base + (nC - 1) * stagger + walk;
+
+    // 売上アップの演出
+    setTimeout(function () {
+      if (seq !== sceneSeq) return;
+      fxFloat('+' + fmt(rep.sales), 50, 44, '');
+      fxCoins(3);
+      animateMoneyInHud(rep.moneyBefore, rep.moneyAfter);
+    }, arrived + 30);
+
+    // 結果シートをひらく
+    setTimeout(function () {
+      if (seq !== sceneSeq) return;
+      busy = false;
+      showResult(rep);
+    }, arrived + 520);
   }
 
   // ============================================================
@@ -1294,6 +1911,7 @@ button { font-family: inherit; }
     sheetState = { mode: 'result', report: r };
     var w = r.weather;
     var fullNoLost = r.lost === 0 && r.served >= r.capacity;
+    var btnLabel = r.goal ? '🏆 30日間の成績を見る' : 'つぎの日へ ▶';
     var html = '<div class="sheet-handle"></div>' +
       '<div class="res">' +
         '<div class="res-head">' +
@@ -1315,8 +1933,8 @@ button { font-family: inherit; }
           '<div class="res-row"><span>評判</span><b>★' + E.starText(r.repAfter) + '<em class="up">+' + r.repGain.toFixed(1) + '</em></b></div>' +
           '<div class="res-row"><span>所持金</span><b>' + fmt(r.moneyAfter) + '</b></div>' +
         '</div>' +
-        (r.lost > 0 ? '<div class="note warn">💡 席がいっぱいで入れなかったお客さんがいるよ。下の「席をふやす」で、もっと入れられるようにしよう！</div>' : '') +
-        '<div class="sheet-action"><button class="btn big" data-act="result-next"><span>' + (r.goal ? '🏆 30日間の成績を見る' : 'つぎの日へ ▶') + '</span></button></div>' +
+        (r.lost > 0 ? '<div class="note warn">💡 席がいっぱいで入れなかったお客さんがいるよ。草むらの「席をふやす」で、もっと入れられるようにしよう！</div>' : '') +
+        '<div class="sheet-action"><button class="btn big" data-act="result-next"><span>' + btnLabel + '</span></button></div>' +
       '</div>';
     openSheet(html, false);
     animateNumber($('#res-money'), r.sales, 650);
@@ -1350,6 +1968,37 @@ button { font-family: inherit; }
   }
 
   // ============================================================
+  // メニュー開発シート
+  // ============================================================
+  function menuSheetHtml() {
+    var locked = E.MENU.filter(function (m) { return !S.menu[m.id]; });
+    var owned = E.MENU.filter(function (m) { return S.menu[m.id]; });
+    var html = '<div class="sheet-handle"></div>' +
+      '<div class="menu-sheet">' +
+        '<div class="ms-title">🍰 メニューをふやす</div>' +
+        '<div class="ms-sub">新しいメニューを開発すると、客単価と評判がアップ！</div>';
+    if (locked.length) {
+      html += '<div class="ms-grid">' + locked.map(function (item) {
+        var poor = S.money < item.cost;
+        return '<div class="ms-card' + (poor ? ' poor' : '') + '">' +
+          '<div class="ms-illus">' + I.menu(item.id) + '</div>' +
+          '<div class="ms-name">' + item.name + '</div>' +
+          '<div class="ms-fx">客単価 +' + fmt(item.ticket) + ' ／ 評判 +' + item.rep + '</div>' +
+          '<button class="btn sm ms-btn' + (poor ? ' poor' : '') + '" data-act="menu" data-id="' + item.id + '">開発 ' + fmt(item.cost) + '</button>' +
+        '</div>';
+      }).join('') + '</div>';
+    } else {
+      html += '<div class="ms-all">🎉 ぜんぶのメニューが販売中！<br>お店はもう大人気だね！</div>';
+    }
+    html += '<div class="ms-owned"><span class="ms-owned-title">いま販売中</span>' + owned.map(function (it) {
+      return '<span class="ms-own-chip">' + I.menu(it.id) + '<span>' + it.name + '</span></span>';
+    }).join('') + '</div>' +
+      '<button class="btn ghost ms-close" data-act="close-sheet">とじる</button>' +
+    '</div>';
+    return html;
+  }
+
+  // ============================================================
   // あそびかた・確認シート
   // ============================================================
   function showHowto() {
@@ -1360,9 +2009,9 @@ button { font-family: inherit; }
     var html = '<div class="sheet-handle"></div>' +
       '<div class="howto-title">📖 あそびかた</div>' +
       '<ul class="howto-list">' +
-        '<li><span class="num">1</span><div><b>「☕ 開店する」</b>をタップすると1日の営業スタート。お客さんが来て、売上がお財布に入るよ。</div></li>' +
-        '<li><span class="num">2</span><div>売上で<b>メニュー</b>や<b>お店のグレードアップ</b>を買おう。客単価・評判・席が増えて、もっと売上が伸びる！</div></li>' +
-        '<li><span class="num">3</span><div>お店の<b>評判（★）</b>が上がると、毎日来るお客さんが増えるよ。評判は営業・メニュー・内装でアップ。</div></li>' +
+        '<li><span class="num">1</span><div>ドアの <b>「OPEN」サイン</b>をタップすると開店！おきゃくさんが歩いてきて、売上がお財布に入るよ。</div></li>' +
+        '<li><span class="num">2</span><div><b>バリスタ</b>をタップすると、今日の天気とお客さんの予想を教えてくれるよ。</div></li>' +
+        '<li><span class="num">3</span><div>草むらの<b>「席」「メニュー看板」「内装」</b>と、窓の中の<b>「厨房マシン」</b>をタップすると、お金を使ってパワーアップできるよ。</div></li>' +
         '<li><span class="num">4</span><div><b>30日目</b>に「30日間の売上」でランクはっぴょう！ その後もエンドレスで続けられるよ。</div></li>' +
       '</ul>' +
       '<div class="howto-ranks">' + ranks + '</div>' +
@@ -1383,6 +2032,30 @@ button { font-family: inherit; }
   // ============================================================
   // 操作
   // ============================================================
+  function onShopBuy(el, key) {
+    if (busy || sheetState.mode) return;
+    var cost = E.shopCost(S, key);
+    var res = E.buyUpgrade(S, key);
+    toast(res.msg);
+    if (res.ok) {
+      save();
+      render();
+      var newEl = stageEl.querySelector('[data-act="shop"][data-key="' + key + '"]');
+      bumpMoney();
+      if (newEl) {
+        fxBurst(newEl, ['#F7D27A', '#F3A9A2', '#8DB880', '#B7D3EE']);
+        fxFloatAtEl(newEl, '-' + fmt(cost), 'small neg');
+      }
+    } else {
+      if (el && el.classList) {
+        el.classList.remove('shake');
+        void el.offsetWidth;
+        el.classList.add('shake');
+        setTimeout(function () { el.classList.remove('shake'); }, 380);
+      }
+    }
+  }
+
   function onClick(ev) {
     var el = ev.target.closest ? ev.target.closest('[data-act]') : null;
     if (!el) {
@@ -1391,6 +2064,7 @@ button { font-family: inherit; }
     }
     var act = el.dataset.act;
 
+    // タイトル画面
     if (act === 'title-new') { if (loadSave()) showConfirmNew(); else startNew(); return; }
     if (act === 'title-continue') {
       var sv = loadSave();
@@ -1402,11 +2076,10 @@ button { font-family: inherit; }
     }
     if (act === 'title-howto') { showHowto(); return; }
     if (act === 'confirm-new') { startNew(); return; }
-    if (act === 'close-sheet') { closeSheet(); return; }
+    if (act === 'close-sheet') { closeSheet(); if (S) render(); return; }
     if (act === 'goal-continue') {
       save(); closeSheet();
-      render(false);
-      viewEl.scrollTop = 0;
+      render();
       toast('このままお店をそだてよう！');
       return;
     }
@@ -1415,9 +2088,32 @@ button { font-family: inherit; }
     if (!S) return;
 
     switch (act) {
-      case 'open': {
-        var rep = E.simulateDay(S);
-        showResult(rep);
+      case 'open': runOpen(); break;
+      case 'talk': {
+        if (busy || sheetState.mode) break;
+        talkStep = (talkStep + 1) % 3;
+        updateSpeech();
+        break;
+      }
+      case 'shop': onShopBuy(el, el.dataset.key); break;
+      case 'menu-open': {
+        if (busy || sheetState.mode) break;
+        sheetState = { mode: 'menu', report: null };
+        openSheet(menuSheetHtml(), false);
+        break;
+      }
+      case 'menu': {
+        var id = el.dataset.id;
+        var item = E.MENU_MAP[id];
+        var rm = E.buyMenu(S, id);
+        toast(rm.msg);
+        if (rm.ok) {
+          save();
+          render();                            // 背景のジオラマとHUDを更新
+          sheetEl.innerHTML = menuSheetHtml(); // シートの中身も更新して開いたまま
+          var first = sheetEl.querySelector('[data-act="menu"]');
+          if (first) { first.classList.add('pop'); }
+        }
         break;
       }
       case 'result-next': {
@@ -1426,20 +2122,8 @@ button { font-family: inherit; }
         if (r.goal) { showGoal(r.goal); break; }
         save();
         closeSheet();
-        render(false);
-        viewEl.scrollTop = 0;
-        break;
-      }
-      case 'menu': {
-        var rm = E.buyMenu(S, el.dataset.id);
-        toast(rm.msg);
-        if (rm.ok) refresh();
-        break;
-      }
-      case 'shop': {
-        var rs = E.buyUpgrade(S, el.dataset.key);
-        toast(rs.msg);
-        if (rs.ok) refresh();
+        busy = false;
+        render();
         break;
       }
       default: break;
@@ -1450,18 +2134,23 @@ button { font-family: inherit; }
   // 起動
   // ============================================================
   function init() {
-    viewEl = $('#view');
+    stageEl = $('#stage');
+    wrapEl = $('#stage-wrap');
     hudEl = $('#hud');
     overlayEl = $('#overlay');
     sheetEl = $('#sheet');
     titleEl = $('#title-screen');
     toastEl = $('#toast');
+    fxEl = $('#fx');
 
     document.addEventListener('click', onClick);
+    window.addEventListener('resize', function () { fitStage(); });
+    window.addEventListener('orientationchange', function () { setTimeout(fitStage, 200); });
     window.addEventListener('keydown', function (ev) {
       if (ev.key === 'Escape' && overlayEl.classList.contains('center') && !overlayEl.classList.contains('hidden')) closeSheet();
     });
     renderTitle();
+    fitStage();
   }
 
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', init);
